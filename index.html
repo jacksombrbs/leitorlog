@@ -1,111 +1,52 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gestão de Impressão - Metros Corridos</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FlexPrint · Histórico de produção</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
-    <div class="container">
-        <header>
-            <h1>Gestão de Impressão e RIP Log</h1>
-            <p>Controle de metragem corrida por arquivo, identificando horários e status de aborto.</p>
-        </header>
-
-        <!-- Seção de Importação de Arquivo -->
-        <section class="controls">
-            <div class="file-input-wrapper">
-                <label for="machineSelectImport"><strong>Máquina:</strong></label>
-                <select id="machineSelectImport" style="margin-right: 15px; padding: 8px; border-radius: 4px; border: 1px solid #ddd;">
-                    <option value="DTF">DTF</option>
-                    <option value="SK">SK</option>
-                    <option value="CS">CS</option>
-                </select>
-
-                <label for="logFileInput" class="btn">Selecionar Arquivo de Log (.html)</label>
-                <input type="file" id="logFileInput" accept=".html">
-                <span id="fileNameDisplay">Nenhum arquivo selecionado</span>
-            </div>
-            <button id="clearDbBtn" class="btn btn-danger">Limpar Banco de Dados</button>
+  <div class="estruturaAplicacao">
+    <header class="barraSuperior">
+      <div class="marca"><div class="simboloMarca"><i class="fa-solid fa-layer-group"></i></div><div><strong>FlexPrint</strong><span>Histórico de produção</span></div></div>
+      <div class="acoesBarraSuperior"><button id="imprimirRelatorio" class="botao botaoPrimario"><i class="fa-solid fa-print"></i><span>Imprimir</span></button></div>
+    </header>
+    <main class="estruturaLog">
+      <div class="painelSuperiorLog">
+      <section class="barraImportacaoLog">
+        <div class="cabecalhoImportacaoLog"><div><span class="rotuloSecao">ENTRADA DE DADOS</span><h2>Importar log de produção</h2></div><span class="dicaTabela">Selecione a máquina e carregue o arquivo HTML</span></div>
+        <div class="gradeImportacaoLog">
+          <div class="campo"><label for="maquinaImportacao">Máquina</label><select id="maquinaImportacao" class="entrada"><option value="DTF">DTF</option><option value="SK">SK</option><option value="CS">CS</option></select></div>
+          <label for="entradaArquivoLog" class="zonaEnvio envioLog"><div class="simboloEnvio"><i class="fa-solid fa-file-arrow-up"></i></div><strong>Selecionar arquivo de log</strong><span>Formato HTML</span><input type="file" id="entradaArquivoLog" accept=".html" hidden></label>
+          <div id="nomeArquivoExibicao" class="infoArquivo infoArquivoLog"><div class="iconeArquivo"><i class="fa-solid fa-file-lines"></i></div><div class="copiaArquivo"><strong>Nenhum arquivo selecionado</strong><span>Aguardando importação</span></div></div>
+          <button id="limparBanco" class="botao botaoPerigo"><i class="fa-solid fa-trash-can"></i><span>Limpar histórico</span></button>
+        </div>
+      </section>
+      <section class="barraFiltrosLog">
+        <div class="cabecalhoFiltrosLog"><div><span class="rotuloSecao">CONSULTA</span><h2>Filtros do relatório</h2></div><span class="dicaTabela">Atualize a visualização dos registros</span></div>
+        <div class="gradeFiltrosLog">
+          <div class="campo"><label for="dataInicial">Data inicial</label><input type="date" id="dataInicial" class="entrada"></div>
+          <div class="campo"><label for="dataFinal">Data final</label><input type="date" id="dataFinal" class="entrada"></div>
+          <div class="campo"><label for="filtroMaquina">Máquina</label><select id="filtroMaquina" class="entrada"><option value="todas">Todas</option><option value="DTF">DTF</option><option value="SK">SK</option><option value="CS">CS</option></select></div>
+          <div class="campo"><label for="filtroProcesso">Processo</label><select id="filtroProcesso" class="entrada"><option value="todos">Todos os processos</option><option value="Impressão" selected>Apenas impressão</option><option value="RIP">Apenas RIP</option></select></div>
+          <div class="linhaBotoes"><button id="limparFiltros" class="botao botaoSecundario"><i class="fa-solid fa-rotate-left"></i><span>Limpar</span></button></div>
+        </div>
+      </section>
+      </div>
+      <section class="conteudoLog">
+        <div class="cabecalhoSecao cabecalhoLog"><div><span class="rotuloSecao">MONITORAMENTO</span><h1>Histórico de produção</h1></div></div>
+        <section class="gradeResumo resumoLog">
+          <div class="cartaoResumo resumoPrincipal"><div class="iconeResumo"><i class="fa-solid fa-ruler-combined"></i></div><div><span>Metragem impressa</span><strong id="metragemTotal">0 m</strong><small>Impressões concluídas</small></div></div>
+          <div class="cartaoResumo"><span>Impressões concluídas</span><strong id="totalTrabalhos">0</strong><small>Trabalhos finalizados</small></div>
+          <div class="cartaoResumo"><span>Trabalhos abortados</span><strong id="totalAbortados">0</strong><small>Registros interrompidos</small></div>
+          <div class="cartaoResumo"><span>Arquivos de RIP</span><strong id="totalArquivosRip">0</strong><small>Processamentos registrados</small></div>
         </section>
-
-        <!-- Seção de Filtros por Data, Máquina e Tipo -->
-        <section class="filters-section">
-            <div class="filter-group">
-                <label for="startDate">Data Inicial:</label>
-                <input type="date" id="startDate">
-            </div>
-            <div class="filter-group">
-                <label for="endDate">Data Final:</label>
-                <input type="date" id="endDate">
-            </div>
-            <div class="filter-group">
-                <label for="machineFilter">Máquina:</label>
-                <select id="machineFilter">
-                    <option value="todas">Todas</option>
-                    <option value="DTF">DTF</option>
-                    <option value="SK">SK</option>
-                    <option value="CS">CS</option>
-                </select>
-            </div>
-            <div class="filter-group">
-                <label for="processFilter">Processo:</label>
-                <select id="processFilter">
-                    <option value="todos">Todos (Impressão e RIP)</option>
-                    <option value="Impressão" selected>Apenas Impressão</option>
-                    <option value="RIP">Apenas RIP</option>
-                </select>
-            </div>
-            <button id="resetFiltersBtn" class="btn btn-secondary">Limpar Filtros</button>
-            <button id="printReportBtn" class="btn btn-primary">Gerar / Imprimir Relatório</button>
-        </section>
-
-        <!-- Dashboard de Métricas -->
-        <section class="dashboard">
-            <div class="card card-highlight">
-                <h3>Total Impresso (Metros Corridos)</h3>
-                <p id="totalMetragem">0.00 m</p>
-                <small>Apenas impressões concluídas</small>
-            </div>
-            <div class="card">
-                <h3>Impressões Concluídas</h3>
-                <p id="totalJobs">0</p>
-            </div>
-            <div class="card card-danger">
-                <h3>Trabalhos Abortados</h3>
-                <p id="totalAbortadas">0</p>
-            </div>
-            <div class="card">
-                <h3>Arquivos de RIP</h3>
-                <p id="totalRipJobs">0</p>
-            </div>
-        </section>
-
-        <!-- Tabela de Histórico -->
-        <section class="data-table">
-            <h2>Histórico de Registros</h2>
-            <table>
-                <thead>
-                    <tr>
-                        <th>Máquina</th>
-                        <th>Nome do Arquivo</th>
-                        <th>Início</th>
-                        <th>Fim</th>
-                        <th>Processo</th>
-                        <th>Status</th>
-                        <th>Dimensões (Larg x Comp)</th>
-                        <th>Cóp.</th>
-                        <th>Metros (m)</th>
-                    </tr>
-                </thead>
-                <tbody id="jobsTableBody">
-                    <!-- Registros inseridos via JavaScript -->
-                </tbody>
-            </table>
-        </section>
-    </div>
-
-    <script src="script.js"></script>
+        <section class="cartaoDados"><div class="cabecalhoCartaoDados"><div><span class="rotuloSecao">REGISTROS</span><h2>Histórico detalhado</h2></div><span class="dicaTabela"><i class="fa-solid fa-database"></i> Dados locais do navegador</span></div><div class="envoltorioTabela"><table class="tabelaDados"><thead><tr><th>Máquina</th><th>Arquivo</th><th>Início</th><th>Fim</th><th>Processo</th><th>Status</th><th>Dimensões</th><th>Cóp.</th><th>Metros</th></tr></thead><tbody id="corpoTabelaTrabalhos"></tbody></table></div></section>
+      </section>
+    </main>
+  </div>
+  <script src="script.js"></script>
 </body>
 </html>

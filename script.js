@@ -1,12 +1,9 @@
-// Configuração do IndexedDB
 const dbName = "RipLogDB";
 const dbVersion = 7;
 const storeName = "jobs";
 let db;
 let allJobsCache = [];
-
-// Inicialização do Banco de Dados Local
-function initDB() {
+function inicializarBanco() {
     const request = indexedDB.open(dbName, dbVersion);
 
     request.onerror = (event) => {
@@ -15,7 +12,7 @@ function initDB() {
 
     request.onsuccess = (event) => {
         db = event.target.result;
-        loadJobsFromDB();
+        carregarTrabalhosBanco();
     };
 
     request.onupgradeneeded = (event) => {
@@ -29,9 +26,7 @@ function initDB() {
         objectStore.createIndex("maquina", "maquina", { unique: false });
     };
 }
-
-// Salvar novos registros
-function saveJobsToDB(jobs) {
+function salvarTrabalhosBanco(jobs) {
     if (!jobs || jobs.length === 0) {
         alert("Nenhum registro de impressão válido foi encontrado neste arquivo.");
         return;
@@ -45,54 +40,44 @@ function saveJobsToDB(jobs) {
     });
 
     transaction.oncomplete = () => {
-        loadJobsFromDB();
+        carregarTrabalhosBanco();
     };
 }
-
-// Carregar registros do banco
-function loadJobsFromDB() {
+function carregarTrabalhosBanco() {
     const transaction = db.transaction([storeName], "readonly");
     const objectStore = transaction.objectStore(storeName);
     const request = objectStore.getAll();
 
     request.onsuccess = (event) => {
         allJobsCache = event.target.result;
-        applyFilters();
+        aplicarFiltros();
     };
 }
-
-// Limpar banco
-function clearDB() {
+function limparBancoDados() {
     if (confirm("Tem certeza de que deseja apagar todo o histórico acumulado?")) {
         const transaction = db.transaction([storeName], "readwrite");
         const objectStore = transaction.objectStore(storeName);
         objectStore.clear();
         transaction.oncomplete = () => {
-            loadJobsFromDB();
+            carregarTrabalhosBanco();
         };
     }
 }
-
-// Eventos
-document.getElementById('logFileInput').addEventListener('change', handleFileUpload);
-document.getElementById('clearDbBtn').addEventListener('click', clearDB);
-document.getElementById('startDate').addEventListener('change', applyFilters);
-document.getElementById('endDate').addEventListener('change', applyFilters);
-document.getElementById('processFilter').addEventListener('change', applyFilters);
-document.getElementById('machineFilter').addEventListener('change', applyFilters);
-document.getElementById('resetFiltersBtn').addEventListener('click', resetFilters);
-document.getElementById('printReportBtn').addEventListener('click', printFilteredReport);
+document.getElementById('entradaArquivoLog').addEventListener('change', tratarEnvioArquivo);
+document.getElementById('limparBanco').addEventListener('click', limparBancoDados);
+document.getElementById('dataInicial').addEventListener('change', aplicarFiltros);
+document.getElementById('dataFinal').addEventListener('change', aplicarFiltros);
+document.getElementById('filtroProcesso').addEventListener('change', aplicarFiltros);
+document.getElementById('filtroMaquina').addEventListener('change', aplicarFiltros);
+document.getElementById('limparFiltros').addEventListener('click', redefinirFiltros);
+document.getElementById('imprimirRelatorio').addEventListener('click', imprimirRelatorioFiltrado);
 let currentFilteredJobs = [];
-
-// ---------------------------------------------------
-// 1. FUNÇÃO DE UPLOAD
-// ---------------------------------------------------
-function handleFileUpload(event) {
+function tratarEnvioArquivo(event) {
     const file = event.target.files[0];
     if (!file) return;
 
-    const selectedMachine = document.getElementById('machineSelectImport').value;
-    const display = document.getElementById('fileNameDisplay');
+    const selectedMachine = document.getElementById('maquinaImportacao').value;
+    const display = document.getElementById('nomeArquivoExibicao');
     
     display.innerHTML = `<strong style="color: #007bff;">Carregando arquivo... Aguarde.</strong>`;
 
@@ -100,7 +85,7 @@ function handleFileUpload(event) {
     
     reader.onload = function(e) {
         setTimeout(() => {
-            const htmlString = decodeLogBuffer(e.target.result);
+            const htmlString = decodificarBufferLog(e.target.result);
             const parser = new DOMParser();
             const doc = parser.parseFromString(htmlString, 'text/html');
             
@@ -117,8 +102,8 @@ function handleFileUpload(event) {
                 return;
             }
 
-            parseTablesInBatches(validTables, selectedMachine, display, file.name, function(parsedJobs) {
-                saveJobsToDB(parsedJobs);
+            processarTabelasEmLotes(validTables, selectedMachine, display, file.name, function(parsedJobs) {
+                salvarTrabalhosBanco(parsedJobs);
                 event.target.value = '';
             });
         }, 100);
@@ -127,7 +112,7 @@ function handleFileUpload(event) {
     reader.readAsArrayBuffer(file);
 }
 
-function decodeLogBuffer(buffer) {
+function decodificarBufferLog(buffer) {
     const bytes = new Uint8Array(buffer);
     const probe = new TextDecoder('ascii').decode(bytes.slice(0, 8192)).toLowerCase();
     let encoding = 'utf-8';
@@ -135,21 +120,17 @@ function decodeLogBuffer(buffer) {
     try { return new TextDecoder(encoding).decode(bytes); }
     catch (_) { return new TextDecoder('utf-8').decode(bytes); }
 }
-
-// ---------------------------------------------------
-// 2. FUNÇÃO DE LEITURA EM LOTES
-// ---------------------------------------------------
-function parseTablesInBatches(tablesArray, machine, displayElement, fileName, onComplete) {
+function processarTabelasEmLotes(tablesArray, machine, displayElement, fileName, onComplete) {
     const jobs = [];
     let currentIndex = 0;
     const batchSize = 250; 
 
-    function processNextBatch() {
+    function processarProximoLote() {
         const end = Math.min(currentIndex + batchSize, tablesArray.length);
 
         for (let i = currentIndex; i < end; i++) {
             const table = tablesArray[i];
-            const job = parseSingleDOMTable(table, machine);
+            const job = processarTabelaDOM(table, machine);
             if (job) jobs.push(job);
         }
 
@@ -158,23 +139,19 @@ function parseTablesInBatches(tablesArray, machine, displayElement, fileName, on
         if (currentIndex < tablesArray.length) {
             const percent = ((currentIndex / tablesArray.length) * 100).toFixed(1);
             displayElement.innerHTML = `<strong style="color: #007bff;">Extraindo dados... (${percent}%)</strong>`;
-            setTimeout(processNextBatch, 0);
+            setTimeout(processarProximoLote, 0);
         } else {
             displayElement.innerHTML = `<strong style="color: #28a745;">Importação concluída: ${fileName}</strong>`;
             onComplete(jobs);
         }
     }
 
-    processNextBatch();
+    processarProximoLote();
 }
-
-// ---------------------------------------------------
-// 3. PARSER DE TABELA (Baseado em Regex, ignora tags HTML falhas)
-// ---------------------------------------------------
-function parseSingleDOMTable(table, machine) {
-    const rawText = cleanText(table.textContent);
-    const normalizedText = normalizeText(rawText).toLowerCase();
-    const header = normalizeText(table.querySelector('h1')?.textContent || '').toLowerCase();
+function processarTabelaDOM(table, machine) {
+    const rawText = limparTexto(table.textContent);
+    const normalizedText = normalizarTexto(rawText).toLowerCase();
+    const header = normalizarTexto(table.querySelector('h1')?.textContent || '').toLowerCase();
 
     const tipoProcesso = header.includes('iniciar a impressao') ||
         normalizedText.includes('iniciar a impressao') ||
@@ -191,8 +168,8 @@ function parseSingleDOMTable(table, machine) {
     table.querySelectorAll('tr').forEach(row => {
         const cells = row.querySelectorAll('th, td');
         if (cells.length < 2) return;
-        const key = normalizeText(cells[0].textContent).toLowerCase();
-        const value = cleanText(cells[1].textContent);
+        const key = normalizarTexto(cells[0].textContent).toLowerCase();
+        const value = limparTexto(cells[1].textContent);
         if (key === 'arquivo' || key === 'documento') job.arquivo = value.split('\\').pop().split('/').pop().trim();
         else if (key.includes('dimens') || key.includes('tamanho')) job.dimensaoOriginal = value;
         else if (key.includes('copia') || key.includes('quantidade')) job.copias = parseInt(value, 10) || 1;
@@ -216,34 +193,30 @@ function parseSingleDOMTable(table, machine) {
     }
 
     if (job.arquivo) {
-        job.dataObjeto = parseLogDate(job.dataHoraInicio);
-        job.metrosCorridos = calculateRunningMeters(job.dimensaoOriginal, job.copias);
+        job.dataObjeto = interpretarDataLog(job.dataHoraInicio);
+        job.metrosCorridos = calcularMetrosCorridos(job.dimensaoOriginal, job.copias);
         return job;
     }
     return null;
 }
-
-// ---------------------------------------------------
-// FUNÇÕES DE UTILIDADE E FILTROS
-// ---------------------------------------------------
-function resetFilters() {
-    document.getElementById('startDate').value = '';
-    document.getElementById('endDate').value = '';
-    document.getElementById('processFilter').value = 'todos';
-    document.getElementById('machineFilter').value = 'todas';
-    applyFilters();
+function redefinirFiltros() {
+    document.getElementById('dataInicial').value = '';
+    document.getElementById('dataFinal').value = '';
+    document.getElementById('filtroProcesso').value = 'todos';
+    document.getElementById('filtroMaquina').value = 'todas';
+    aplicarFiltros();
 }
 
-function cleanText(str) {
+function limparTexto(str) {
     if (!str) return '';
     return str.replace(/&nbsp;/g, ' ').replace(/\u00A0/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function normalizeText(str) {
-    return cleanText(str).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function normalizarTexto(str) {
+    return limparTexto(str).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-function calculateRunningMeters(dimStr, copies) {
+function calcularMetrosCorridos(dimStr, copies) {
     let length = 0;
     const regex = /([\d.,]+)\s*x\s*([\d.,]+)\s*(cm|in|mm)/i;
     if (!dimStr) return 0;
@@ -263,7 +236,7 @@ function calculateRunningMeters(dimStr, copies) {
     return 0;
 }
 
-function parseLogDate(dateStr) {
+function interpretarDataLog(dateStr) {
     if (!dateStr) return null;
     
     const brMatch = dateStr.match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?/);
@@ -276,63 +249,57 @@ function parseLogDate(dateStr) {
     return isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function applyFilters() {
-    const startDateVal = document.getElementById('startDate').value;
-    const endDateVal = document.getElementById('endDate').value;
-    const processVal = document.getElementById('processFilter').value;
-    const machineVal = document.getElementById('machineFilter').value;
+function aplicarFiltros() {
+    const startDateVal = document.getElementById('dataInicial').value;
+    const endDateVal = document.getElementById('dataFinal').value;
+    const processVal = document.getElementById('filtroProcesso').value;
+    const machineVal = document.getElementById('filtroMaquina').value;
 
-    let startDate = startDateVal ? new Date(startDateVal + "T00:00:00") : null;
-    let endDate = endDateVal ? new Date(endDateVal + "T23:59:59") : null;
+    let dataInicial = startDateVal ? new Date(startDateVal + "T00:00:00") : null;
+    let dataFinal = endDateVal ? new Date(endDateVal + "T23:59:59") : null;
 
     const filteredJobs = allJobsCache.filter(job => {
-        const jobDate = parseLogDate(job.dataHoraInicio);
+        const jobDate = interpretarDataLog(job.dataHoraInicio);
 
-        if (startDate && jobDate && jobDate < startDate) return false;
-        if (endDate && jobDate && jobDate > endDate) return false;
+        if (dataInicial && jobDate && jobDate < dataInicial) return false;
+        if (dataFinal && jobDate && jobDate > dataFinal) return false;
         if (processVal !== 'todos' && job.tipoProcesso !== processVal) return false;
         if (machineVal !== 'todas' && job.maquina !== machineVal) return false;
 
         return true;
     });
 
-    currentFilteredJobs = filteredJobs;
-    updateUI(filteredJobs);
+    const registrosOrdenados = filteredJobs.slice().sort((primeiro, segundo) => {
+        const dataPrimeiro = interpretarDataLog(primeiro.dataHoraInicio)?.getTime() || 0;
+        const dataSegundo = interpretarDataLog(segundo.dataHoraInicio)?.getTime() || 0;
+        return dataSegundo - dataPrimeiro;
+    });
+    currentFilteredJobs = registrosOrdenados;
+    atualizarInterface(registrosOrdenados);
 }
 
 
-function escapeHtml(value) {
+function escaparHtml(value) {
     return String(value ?? '-').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
 
-function printFilteredReport() {
+function imprimirRelatorioFiltrado() {
     const jobs = currentFilteredJobs;
-    const start = document.getElementById('startDate').value || 'não informado';
-    const end = document.getElementById('endDate').value || 'não informado';
-    const machine = document.getElementById('machineFilter').selectedOptions[0].textContent;
-    const process = document.getElementById('processFilter').selectedOptions[0].textContent;
-    const totalMeters = jobs.filter(j => j.tipoProcesso === 'Impressão' && !j.isAbortado)
-        .reduce((sum, j) => sum + (j.metrosCorridos || 0), 0);
-    const rows = jobs.slice().reverse().map(job => `
-        <tr><td>${escapeHtml(job.maquina)}</td><td>${escapeHtml(job.arquivo)}</td>
-        <td>${escapeHtml(job.dataHoraInicio)}</td><td>${escapeHtml(job.dataHoraFim)}</td>
-        <td>${escapeHtml(job.tipoProcesso)}</td><td>${job.isAbortado ? 'Abortado' : 'Concluído'}</td>
-        <td>${escapeHtml(job.dimensaoOriginal)}</td><td>${escapeHtml(job.copias)}</td>
-        <td>${job.tipoProcesso === 'Impressão' ? (job.metrosCorridos || 0).toFixed(2) + ' m' : '-'}</td></tr>`).join('');
-    const report = `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório de Impressão</title>
-    <style>@page{size:landscape;margin:12mm}body{font-family:Arial,sans-serif;color:#222}h1{font-size:20px;margin:0 0 8px}p{font-size:11px;margin:3px 0}.summary{margin:12px 0;font-weight:bold}table{border-collapse:collapse;width:100%;font-size:9px}th,td{border:1px solid #bbb;padding:5px;text-align:left}th{background:#e9eef5}tr:nth-child(even){background:#f7f7f7}@media print{.no-print{display:none}}</style></head><body>
-    <h1>Relatório de Impressão e RIP</h1><p>Gerado em: ${new Date().toLocaleString('pt-BR')}</p>
-    <p>Período: ${escapeHtml(start)} até ${escapeHtml(end)} | Máquina: ${escapeHtml(machine)} | Processo: ${escapeHtml(process)}</p>
-    <div class="summary">Registros: ${jobs.length} | Metros impressos concluídos: ${totalMeters.toFixed(2)} m</div>
-    <table><thead><tr><th>Máquina</th><th>Arquivo</th><th>Início</th><th>Fim</th><th>Processo</th><th>Status</th><th>Dimensões</th><th>Cóp.</th><th>Metros</th></tr></thead><tbody>${rows || '<tr><td colspan="9">Nenhum registro encontrado para os filtros selecionados.</td></tr>'}</tbody></table>
-    <script>window.onload=()=>window.print();</script></body></html>`;
-    const win = window.open('', '_blank');
-    if (!win) { alert('Permita pop-ups para gerar o relatório.'); return; }
-    win.document.open(); win.document.write(report); win.document.close();
+    const inicioPeriodo = document.getElementById('dataInicial').value || 'Não informado';
+    const fimPeriodo = document.getElementById('dataFinal').value || 'Não informado';
+    const maquina = document.getElementById('filtroMaquina').selectedOptions[0].textContent;
+    const processo = document.getElementById('filtroProcesso').selectedOptions[0].textContent;
+    const totalMetros = jobs.filter((trabalho) => trabalho.tipoProcesso === 'Impressão' && !trabalho.isAbortado).reduce((soma, trabalho) => soma + (trabalho.metrosCorridos || 0), 0);
+    const linhas = jobs.slice().map((trabalho) => `<tr><td>${escaparHtml(trabalho.maquina)}</td><td class="arquivo">${escaparHtml(trabalho.arquivo)}</td><td class="inicio">${escaparHtml(trabalho.dataHoraInicio)}</td><td>${escaparHtml(trabalho.dataHoraFim)}</td><td>${escaparHtml(trabalho.tipoProcesso)}</td><td>${trabalho.isAbortado ? 'Abortado' : 'Concluído'}</td><td>${escaparHtml(trabalho.dimensaoOriginal)}</td><td>${escaparHtml(trabalho.copias)}</td><td class="metros">${trabalho.tipoProcesso === 'Impressão' ? (trabalho.metrosCorridos || 0).toFixed(2) + ' m' : '-'}</td></tr>`).join('');
+    const relatorio = `<!doctype html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Relatório FlexPrint</title><style>
+    @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box;box-shadow:none!important;text-shadow:none!important}body{margin:0;color:#172033;font-family:Arial,sans-serif;font-size:10px}header{display:flex;justify-content:space-between;align-items:flex-end;padding-bottom:12px;border-bottom:2px solid #172033}h1{margin:0;font-size:20px;letter-spacing:-.3px}header span{color:#64748b;font-size:9px}.filtros{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;padding:10px 0 12px;border-bottom:1px solid #cbd5e1;color:#64748b}.filtros strong{display:block;margin-top:3px;color:#172033;font-size:10px}.resumo{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px;margin:14px 0}.cartao{padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc}.cartao span{display:block;color:#64748b;font-size:9px}.cartao strong{display:block;margin-top:4px;font-size:17px;color:#172033}.tabela{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9px}th{padding:8px 6px;text-align:left;color:#475569;background:#e9eff5;border-bottom:2px solid #b8c5d4}td{padding:8px 6px;color:#334155;border-bottom:1px solid #dbe2ea;vertical-align:top;overflow-wrap:anywhere}tbody tr:nth-child(even){background:#f8fafc}td.arquivo{font-weight:700;color:#172033;font-size:10px}td.inicio,td.metros{font-weight:700;color:#007c70;font-size:10px}th:nth-child(1){width:7%}th:nth-child(2){width:23%}th:nth-child(3){width:14%}th:nth-child(4){width:14%}th:nth-child(5){width:10%}th:nth-child(6){width:10%}th:nth-child(7){width:10%}th:nth-child(8){width:5%}th:nth-child(9){width:7%}</style></head><body><header><h1>Histórico de produção</h1><span>FlexPrint · Relatório gerado em ${new Date().toLocaleString('pt-BR')}</span></header><div class="filtros"><div>Período<strong>${escaparHtml(inicioPeriodo)} até ${escaparHtml(fimPeriodo)}</strong></div><div>Máquina<strong>${escaparHtml(maquina)}</strong></div><div>Processo<strong>${escaparHtml(processo)}</strong></div><div>Registros<strong>${jobs.length}</strong></div></div><div class="resumo"><div class="cartao"><span>Metragem impressa concluída</span><strong>${totalMetros.toFixed(2)} m</strong></div><div class="cartao"><span>Impressões concluídas</span><strong>${jobs.filter((trabalho) => trabalho.tipoProcesso === 'Impressão' && !trabalho.isAbortado).length}</strong></div><div class="cartao"><span>Trabalhos abortados</span><strong>${jobs.filter((trabalho) => trabalho.isAbortado).length}</strong></div></div><table class="tabela"><thead><tr><th>Máquina</th><th>Arquivo</th><th>Início</th><th>Fim</th><th>Processo</th><th>Status</th><th>Dimensões</th><th>Cóp.</th><th>Metros</th></tr></thead><tbody>${linhas || '<tr><td colspan="9">Nenhum registro encontrado para os filtros selecionados.</td></tr>'}</tbody></table><script>window.onload=()=>window.print();</script></body></html>`;
+    const janela = window.open('', '_blank');
+    if (!janela) { alert('Permita pop-ups para gerar o relatório.'); return; }
+    janela.document.open(); janela.document.write(relatorio); janela.document.close();
 }
 
-function updateUI(jobs) {
-    const tbody = document.getElementById('jobsTableBody');
+function atualizarInterface(jobs) {
+    const tbody = document.getElementById('corpoTabelaTrabalhos');
     tbody.innerHTML = '';
 
     let totalMetrosImpressos = 0;
@@ -340,7 +307,7 @@ function updateUI(jobs) {
     let countAbortadas = 0;
     let countRip = 0;
 
-    const reversedJobs = [...jobs].reverse();
+    const reversedJobs = [...jobs];
 
     reversedJobs.forEach(job => {
         const isPrint = job.tipoProcesso === "Impressão";
@@ -349,11 +316,11 @@ function updateUI(jobs) {
         let classMetros = "";
 
         if (job.isAbortado) {
-            statusBadge = `<span class="badge badge-aborted">Abortado</span>`;
-            classMetros = "strike-through";
+            statusBadge = `<span class="distintivo distintivoAbortado">Abortado</span>`;
+            classMetros = "textoRiscado";
             countAbortadas++;
         } else {
-            statusBadge = `<span class="badge badge-success">Concluído</span>`;
+            statusBadge = `<span class="distintivo distintivoSucesso">Concluído</span>`;
             if (isPrint) {
                 totalMetrosImpressos += job.metrosCorridos || 0;
                 countImpressao++;
@@ -363,14 +330,14 @@ function updateUI(jobs) {
         }
 
         const tr = document.createElement('tr');
-        const procClass = isPrint ? "badge-print" : "badge-rip";
+        const procClass = isPrint ? "distintivoImpressao" : "distintivoRip";
 
         tr.innerHTML = `
             <td><strong>${job.maquina || '-'}</strong></td>
-            <td class="file-name">${job.arquivo}</td>
+            <td class="nomeArquivoTabela">${job.arquivo}</td>
             <td>${job.dataHoraInicio || '-'}</td>
             <td>${job.dataHoraFim || '-'}</td>
-            <td><span class="badge ${procClass}">${job.tipoProcesso}</span></td>
+            <td><span class="distintivo ${procClass}">${job.tipoProcesso}</span></td>
             <td>${statusBadge}</td>
             <td>${job.dimensaoOriginal || '-'}</td>
             <td>${job.copias}</td>
@@ -379,10 +346,56 @@ function updateUI(jobs) {
         tbody.appendChild(tr);
     });
 
-    document.getElementById('totalMetragem').textContent = `${totalMetrosImpressos.toFixed(2)} m`;
-    document.getElementById('totalJobs').textContent = countImpressao;
-    document.getElementById('totalAbortadas').textContent = countAbortadas;
-    document.getElementById('totalRipJobs').textContent = countRip;
+    document.getElementById('metragemTotal').textContent = `${totalMetrosImpressos.toFixed(2)} m`;
+    document.getElementById('totalTrabalhos').textContent = countImpressao;
+    document.getElementById('totalAbortados').textContent = countAbortadas;
+    document.getElementById('totalArquivosRip').textContent = countRip;
 }
 
-window.onload = initDB;
+window.onload = inicializarBanco;
+
+function inicializarMenusVisuais() {
+  document.querySelectorAll('select.entrada').forEach((seletor) => {
+    const menu = document.createElement('div');
+    menu.className = 'menuVisual';
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'botaoMenu';
+    const opcoes = document.createElement('div');
+    opcoes.className = 'opcoesMenu';
+    const pai = seletor.parentNode;
+    pai.replaceChild(menu, seletor);
+    const seletorOculto = seletor;
+    menu.appendChild(seletorOculto);
+    menu.insertBefore(botao, seletorOculto);
+    menu.appendChild(opcoes);
+    const atualizarMenu = () => {
+      const atual = seletorOculto.options[seletorOculto.selectedIndex];
+      botao.textContent = atual ? atual.textContent : '';
+      opcoes.querySelectorAll('.opcaoMenu').forEach((opcao) => opcao.classList.toggle('selecionada', opcao.dataset.valor === seletorOculto.value));
+    };
+    Array.from(seletorOculto.options).forEach((opcaoOriginal) => {
+      const opcao = document.createElement('div');
+      opcao.className = 'opcaoMenu';
+      opcao.dataset.valor = opcaoOriginal.value;
+      opcao.textContent = opcaoOriginal.textContent;
+      opcao.addEventListener('click', () => {
+        seletorOculto.value = opcaoOriginal.value;
+        seletorOculto.dispatchEvent(new Event('change', { bubbles: true }));
+        menu.classList.remove('aberto');
+        atualizarMenu();
+      });
+      opcoes.appendChild(opcao);
+    });
+    botao.addEventListener('click', (evento) => {
+      evento.stopPropagation();
+      document.querySelectorAll('.menuVisual.aberto').forEach((aberto) => aberto.classList.remove('aberto'));
+      menu.classList.toggle('aberto');
+    });
+    seletorOculto.addEventListener('change', atualizarMenu);
+    atualizarMenu();
+  });
+  document.addEventListener('click', () => document.querySelectorAll('.menuVisual.aberto').forEach((aberto) => aberto.classList.remove('aberto')));
+}
+
+inicializarMenusVisuais();
