@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Impressão - Metros Corridos</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Gestão de Impressão e RIP Log</h1>
+            <p>Controle de metragem corrida por arquivo, identificando horários e status de aborto.</p>
+        </header>
+
+        <!-- Seção de Importação de Arquivo -->
+        <section class="controls">
+            <div class="file-input-wrapper">
+                <label for="machineSelectImport"><strong>Máquina:</strong></label>
+                <select id="machineSelectImport" style="margin-right: 15px; padding: 8px; border-radius: 4px; border: 1px solid #ddd;">
+                    <option value="DTF">DTF</option>
+                    <option value="SK">SK</option>
+                    <option value="CS">CS</option>
+                </select>
+
+                <label for="logFileInput" class="btn">Selecionar Arquivo de Log (.html)</label>
+                <input type="file" id="logFileInput" accept=".html">
+                <span id="fileNameDisplay">Nenhum arquivo selecionado</span>
+            </div>
+            <button id="clearDbBtn" class="btn btn-danger">Limpar Banco de Dados</button>
+        </section>
+
+        <!-- Seção de Filtros por Data, Máquina e Tipo -->
+        <section class="filters-section">
+            <div class="filter-group">
+                <label for="startDate">Data Inicial:</label>
+                <input type="date" id="startDate">
+            </div>
+            <div class="filter-group">
+                <label for="endDate">Data Final:</label>
+                <input type="date" id="endDate">
+            </div>
+            <div class="filter-group">
+                <label for="machineFilter">Máquina:</label>
+                <select id="machineFilter">
+                    <option value="todas">Todas</option>
+                    <option value="DTF">DTF</option>
+                    <option value="SK">SK</option>
+                    <option value="CS">CS</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="processFilter">Processo:</label>
+                <select id="processFilter">
+                    <option value="todos">Todos (Impressão e RIP)</option>
+                    <option value="Impressão" selected>Apenas Impressão</option>
+                    <option value="RIP">Apenas RIP</option>
+                </select>
+            </div>
+            <button id="resetFiltersBtn" class="btn btn-secondary">Limpar Filtros</button>
+            <button id="printReportBtn" class="btn btn-primary">Gerar / Imprimir Relatório</button>
+        </section>
+
+        <!-- Dashboard de Métricas -->
+        <section class="dashboard">
+            <div class="card card-highlight">
+                <h3>Total Impresso (Metros Corridos)</h3>
+                <p id="totalMetragem">0.00 m</p>
+                <small>Apenas impressões concluídas</small>
+            </div>
+            <div class="card">
+                <h3>Impressões Concluídas</h3>
+                <p id="totalJobs">0</p>
+            </div>
+            <div class="card card-danger">
+                <h3>Trabalhos Abortados</h3>
+                <p id="totalAbortadas">0</p>
+            </div>
+            <div class="card">
+                <h3>Arquivos de RIP</h3>
+                <p id="totalRipJobs">0</p>
+            </div>
+        </section>
+
+        <!-- Tabela de Histórico -->
+        <section class="data-table">
+            <h2>Histórico de Registros</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Máquina</th>
+                        <th>Nome do Arquivo</th>
+                        <th>Início</th>
+                        <th>Fim</th>
+                        <th>Processo</th>
+                        <th>Status</th>
+                        <th>Dimensões (Larg x Comp)</th>
+                        <th>Cóp.</th>
+                        <th>Metros (m)</th>
+                    </tr>
+                </thead>
+                <tbody id="jobsTableBody">
+                    <!-- Registros inseridos via JavaScript -->
+                </tbody>
+            </table>
+        </section>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

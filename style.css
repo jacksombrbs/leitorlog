@@ -1,0 +1,243 @@
+:root {
+    --primary-color: #0066cc;
+    --secondary-color: #6c757d;
+    --bg-color: #f4f7f6;
+    --card-bg: #ffffff;
+    --text-color: #333333;
+    --border-color: #dddddd;
+    --print-color: #28a745;
+    --rip-color: #e67e22;
+    --danger-color: #dc3545;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    padding: 20px;
+}
+
+.container {
+    max-width: 1350px;
+    margin: 0 auto;
+}
+
+header {
+    margin-bottom: 25px;
+}
+
+header h1 {
+    color: var(--primary-color);
+    margin-bottom: 5px;
+}
+
+.controls, .filters-section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    align-items: center;
+    background: var(--card-bg);
+    padding: 15px 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    margin-bottom: 20px;
+}
+
+.controls {
+    justify-content: space-between;
+}
+
+.filters-section {
+    background: #eef4fa;
+    border: 1px solid #d0e1f9;
+}
+
+.filter-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.filter-group label {
+    font-weight: bold;
+    font-size: 0.9em;
+    color: #444;
+}
+
+.filter-group input, .filter-group select {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    font-size: 0.9em;
+}
+
+.file-input-wrapper input[type="file"] {
+    display: none;
+}
+
+.btn {
+    background-color: var(--primary-color);
+    color: white;
+    padding: 10px 15px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    border: none;
+    transition: background 0.2s;
+}
+
+.btn:hover {
+    background-color: #004c99;
+}
+
+.btn-danger {
+    background-color: var(--danger-color);
+}
+
+.btn-danger:hover {
+    background-color: #a71d2a;
+}
+
+.btn-secondary {
+    background-color: var(--secondary-color);
+}
+
+.btn-secondary:hover {
+    background-color: #545b62;
+}
+
+#fileNameDisplay {
+    margin-left: 10px;
+    font-size: 0.9em;
+    color: #666;
+}
+
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 20px;
+    margin-bottom: 25px;
+}
+
+.card {
+    background: var(--card-bg);
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    text-align: center;
+}
+
+.card-highlight {
+    border-left: 5px solid var(--primary-color);
+}
+
+.card-danger {
+    border-left: 5px solid var(--danger-color);
+}
+
+.card h3 {
+    font-size: 1em;
+    color: #555;
+    margin-bottom: 8px;
+}
+
+.card p {
+    font-size: 1.8em;
+    font-weight: bold;
+    color: var(--primary-color);
+}
+
+.card-danger p {
+    color: var(--danger-color);
+}
+
+.card small {
+    display: block;
+    margin-top: 5px;
+    font-size: 0.75em;
+    color: #777;
+}
+
+.data-table {
+    background: var(--card-bg);
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    overflow-x: auto;
+}
+
+.data-table h2 {
+    margin-bottom: 15px;
+    color: #444;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.95em;
+}
+
+th, td {
+    padding: 12px 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color);
+}
+
+th {
+    background-color: #f1f5f9;
+    color: #333;
+}
+
+tr:hover {
+    background-color: #f8f9fa;
+}
+
+.file-name {
+    font-weight: bold;
+    color: #000;
+    word-break: break-all;
+}
+
+.badge {
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 0.85em;
+    font-weight: bold;
+    display: inline-block;
+    text-align: center;
+}
+
+.badge-print {
+    background-color: #e6f4ea;
+    color: var(--print-color);
+    border: 1px solid #b7e1cd;
+}
+
+.badge-rip {
+    background-color: #fef5e7;
+    color: var(--rip-color);
+    border: 1px solid #fad7a0;
+}
+
+.badge-success {
+    background-color: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.badge-aborted {
+    background-color: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.strike-through {
+    text-decoration: line-through;
+    color: #a0a0a0;
+}
