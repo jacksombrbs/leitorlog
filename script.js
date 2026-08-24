@@ -124,13 +124,14 @@ function processarTabelasEmLotes(tablesArray, machine, displayElement, fileName,
     const jobs = [];
     let currentIndex = 0;
     const batchSize = 250; 
+    const historicoRip = new Map(); // Adicionado para guardar histórico de dimensões do RIP
 
     function processarProximoLote() {
         const end = Math.min(currentIndex + batchSize, tablesArray.length);
 
         for (let i = currentIndex; i < end; i++) {
             const table = tablesArray[i];
-            const job = processarTabelaDOM(table, machine);
+            const job = processarTabelaDOM(table, machine, historicoRip);
             if (job) jobs.push(job);
         }
 
@@ -148,7 +149,7 @@ function processarTabelasEmLotes(tablesArray, machine, displayElement, fileName,
 
     processarProximoLote();
 }
-function processarTabelaDOM(table, machine) {
+function processarTabelaDOM(table, machine, historicoRip) {
     const rawText = limparTexto(table.textContent);
     const normalizedText = normalizarTexto(rawText).toLowerCase();
     const header = normalizarTexto(table.querySelector('h1')?.textContent || '').toLowerCase();
@@ -194,6 +195,32 @@ function processarTabelaDOM(table, machine) {
 
     if (job.arquivo) {
         job.dataObjeto = interpretarDataLog(job.dataHoraInicio);
+        
+        if (historicoRip) {
+            if (job.tipoProcesso === 'RIP') {
+                if (!historicoRip.has(job.arquivo)) {
+                    historicoRip.set(job.arquivo, []);
+                }
+                const dataFimRip = interpretarDataLog(job.dataHoraFim) || job.dataObjeto;
+                if (dataFimRip) {
+                    historicoRip.get(job.arquivo).push({
+                        dimensaoOriginal: job.dimensaoOriginal,
+                        dataHoraFim: dataFimRip
+                    });
+                }
+            } else if (job.tipoProcesso === 'Impressão') {
+                if (historicoRip.has(job.arquivo) && job.dataObjeto) {
+                    const todosRips = historicoRip.get(job.arquivo);
+                    const ripsValidos = todosRips.filter(rip => rip.dataHoraFim <= job.dataObjeto);
+                    
+                    if (ripsValidos.length > 0) {
+                        const ripCorreto = ripsValidos[ripsValidos.length - 1];
+                        job.dimensaoOriginal = ripCorreto.dimensaoOriginal;
+                    }
+                }
+            }
+        }
+
         job.metrosCorridos = calcularMetrosCorridos(job.dimensaoOriginal, job.copias);
         return job;
     }
